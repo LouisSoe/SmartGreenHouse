@@ -5,13 +5,13 @@
 #include <ArduinoJson.h>
 #include "DHTSensor.h"
 #include "SoilMoistureSensor.h"
-#include "RTCManager.h"
+#include "NTPManager.h"
 #include "ActuatorController.h"
 
 class MQTTPublisher {
 private:
     PubSubClient* mqtt;
-    RTCManager* rtc;
+    NTPManager* rtc;
     
     unsigned long lastPublish = 0;
     unsigned long publishInterval = 600000; // 10 min
@@ -22,7 +22,7 @@ private:
     bool lastCriticalState = false;
 
 public:
-    MQTTPublisher(PubSubClient* client, RTCManager* rtcMgr, const char* device = "greenhouse01") 
+    MQTTPublisher(PubSubClient* client, NTPManager* rtcMgr, const char* device = "greenhouse01") 
         : mqtt(client), rtc(rtcMgr), deviceId(device) {
         baseTopic = "greenhouse/" + deviceId;
     }

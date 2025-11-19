@@ -1,38 +1,32 @@
 #include <ESP8266WiFi.h>
 #include <PubSubClient.h>
+#include <WiFiClientSecure.h>
 #include "DHTSensor.h"
 #include "SoilMoistureSensor.h"
-#include "RTCManager.h"
+// #include "RTCManager.h"
+#include "NTPManager.h"
 #include "Actuator.h"
 #include "ActuatorController.h"
 #include "MQTTPublisher.h"
 #include "TestSuite.h"  
-
-// WiFi credentials
-const char* ssid = "YOUR_WIFI_SSID";
-const char* password = "YOUR_WIFI_PASSWORD";
-
-// MQTT credentials
-const char* mqtt_server = "broker.example.com";
-const int mqtt_port = 1883;
-const char* mqtt_user = "your_user";
-const char* mqtt_pass = "your_pass";
+#include "Config.h"
 
 TestSuite testSuite;
-#define TEST_MODE true
+#define TEST_MODE false
 
 // Pin definitions
-#define DHT_PIN 4
-#define SOIL_PIN 34
+#define DHT_PIN D3
+#define SOIL_PIN D4
 #define LAMP_PIN 25
 #define HUMIDIFIER_PIN 26
 #define EXHAUST_FAN_PIN 27
 #define WATER_PUMP_PIN 33
 
 // Objects
-WiFiClient espClient;
+// WiFiClient espClient;
+WiFiClientSecure espClient;
 PubSubClient mqttClient(espClient);
-RTCManager rtc;
+NTPManager rtc;
 
 DHTSensor dht(DHT_PIN);
 SoilMoistureSensor soil(SOIL_PIN);
@@ -47,7 +41,7 @@ ActuatorController humidifierCtrl(&humidifier);
 ActuatorController fanCtrl(&exhaustFan);
 ActuatorController pumpCtrl(&waterPump);
 
-MQTTPublisher publisher(&mqttClient, &rtc, "greenhouse01");
+MQTTPublisher publisher(&mqttClient, &rtc, DEVICE_ID);
 
 // Track critical state
 bool wasCritical = false;
@@ -77,7 +71,7 @@ void setup() {
         
         // Connect WiFi
         Serial.print("[INFO] Connecting to WiFi");
-        WiFi.begin(ssid, password);
+        WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
         while (WiFi.status() != WL_CONNECTED) {
             delay(500);
             Serial.print(".");
@@ -87,16 +81,19 @@ void setup() {
         Serial.println(WiFi.localIP());
         
         // Setup MQTT
-        mqttClient.setServer(mqtt_server, mqtt_port);
+        BearSSL::X509List *serverTrustedCA = new BearSSL::X509List(MQTT_CERT);
+        espClient.setTrustAnchors(serverTrustedCA);
+        
+        mqttClient.setServer(MQTT_SERVER, MQTT_PORT);
         mqttClient.setCallback(mqttCallback);
         Serial.println("[OK] MQTT configured");
         
         // Initialize RTC
         if (!rtc.begin()) {
-            Serial.println("[ERROR] RTC initialization failed!");
+            Serial.println("[ERROR] NTP initialization failed!");
             while(1) delay(1000);
         }
-        Serial.println("[OK] RTC initialized");
+        Serial.println("[OK] NTP initialized");
         Serial.println("[INFO] Current time: " + rtc.getDateTime());
         
         // Initialize sensors
@@ -202,7 +199,7 @@ void reconnectMQTT() {
         
         String clientId = "ESP32-" + String(random(0xffff), HEX);
         
-        if (mqttClient.connect(clientId.c_str(), mqtt_user, mqtt_pass)) {
+        if (mqttClient.connect(clientId.c_str(), MQTT_USER, MQTT_PASSWORD)) {
             Serial.println("connected");
             
             // Subscribe to control topics
